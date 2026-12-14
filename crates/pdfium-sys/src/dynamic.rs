@@ -143,8 +143,8 @@ pub struct PdfiumBindings {
     pub FPDFPage_GetUserUnit: Option<unsafe extern "C" fn(FPDF_PAGE) -> f32>,
     pub FPDFPage_Flatten:
         Option<unsafe extern "C" fn(FPDF_PAGE, std::os::raw::c_int) -> std::os::raw::c_int>,
-    /// Page-editing functions (object edits, widget-appearance copies).
-    /// Optional: a build without them still parses.
+    /// Page-editing functions (object and annotation edits,
+    /// widget-appearance copies). Optional: a build without them still parses.
     pub FPDF_CreateNewDocument: Option<unsafe extern "C" fn() -> FPDF_DOCUMENT>,
     pub FPDF_ImportPagesByIndex: Option<
         unsafe extern "C" fn(
@@ -157,6 +157,8 @@ pub struct PdfiumBindings {
     >,
     pub FPDFPage_RemoveObject:
         Option<unsafe extern "C" fn(FPDF_PAGE, FPDF_PAGEOBJECT) -> FPDF_BOOL>,
+    pub FPDFPage_RemoveAnnot:
+        Option<unsafe extern "C" fn(FPDF_PAGE, std::os::raw::c_int) -> FPDF_BOOL>,
     pub FPDFPageObj_Destroy: Option<unsafe extern "C" fn(FPDF_PAGEOBJECT)>,
     pub FPDFPage_GenerateContent: Option<unsafe extern "C" fn(FPDF_PAGE) -> FPDF_BOOL>,
     pub FPDFPage_InsertObjectAtIndex:
@@ -188,6 +190,47 @@ pub struct PdfiumBindings {
             *mut FPDF_GLYPH_LP,
         ) -> std::os::raw::c_int,
     >,
+    /// New path objects (`Document::new_rect`).
+    pub FPDFPageObj_CreateNewRect:
+        Option<unsafe extern "C" fn(f32, f32, f32, f32) -> FPDF_PAGEOBJECT>,
+    pub FPDFPageObj_SetFillColor: Option<
+        unsafe extern "C" fn(
+            FPDF_PAGEOBJECT,
+            std::os::raw::c_uint,
+            std::os::raw::c_uint,
+            std::os::raw::c_uint,
+            std::os::raw::c_uint,
+        ) -> FPDF_BOOL,
+    >,
+    pub FPDFPageObj_SetStrokeColor: Option<
+        unsafe extern "C" fn(
+            FPDF_PAGEOBJECT,
+            std::os::raw::c_uint,
+            std::os::raw::c_uint,
+            std::os::raw::c_uint,
+            std::os::raw::c_uint,
+        ) -> FPDF_BOOL,
+    >,
+    pub FPDFPageObj_SetStrokeWidth: Option<unsafe extern "C" fn(FPDF_PAGEOBJECT, f32) -> FPDF_BOOL>,
+    pub FPDFPath_SetDrawMode:
+        Option<unsafe extern "C" fn(FPDF_PAGEOBJECT, std::os::raw::c_int, FPDF_BOOL) -> FPDF_BOOL>,
+    /// New text objects and the fonts they draw with (`Document::new_text`).
+    pub FPDFText_LoadStandardFont:
+        Option<unsafe extern "C" fn(FPDF_DOCUMENT, FPDF_BYTESTRING) -> FPDF_FONT>,
+    pub FPDFText_LoadFont: Option<
+        unsafe extern "C" fn(
+            FPDF_DOCUMENT,
+            *const u8,
+            u32,
+            std::os::raw::c_int,
+            FPDF_BOOL,
+        ) -> FPDF_FONT,
+    >,
+    pub FPDFFont_Close: Option<unsafe extern "C" fn(FPDF_FONT)>,
+    pub FPDFPageObj_CreateTextObj:
+        Option<unsafe extern "C" fn(FPDF_DOCUMENT, FPDF_FONT, f32) -> FPDF_PAGEOBJECT>,
+    pub FPDFText_SetText:
+        Option<unsafe extern "C" fn(FPDF_PAGEOBJECT, FPDF_WIDESTRING) -> FPDF_BOOL>,
     /// `fpdf_save.h`: writing a document back out (see
     /// `Document::save_to_bytes`). Optional: a trimmed build without them
     /// cannot save, which a read-only parse never needs.
@@ -225,6 +268,21 @@ pub struct PdfiumBindings {
     pub FPDFImageObj_GetRenderedBitmap:
         unsafe extern "C" fn(FPDF_DOCUMENT, FPDF_PAGE, FPDF_PAGEOBJECT) -> FPDF_BITMAP,
     pub FPDFImageObj_GetBitmap: unsafe extern "C" fn(FPDF_PAGEOBJECT) -> FPDF_BITMAP,
+    /// Replacing an image's pixels. Optional: a build without them still
+    /// parses.
+    pub FPDFPageObj_NewImageObj: Option<unsafe extern "C" fn(FPDF_DOCUMENT) -> FPDF_PAGEOBJECT>,
+    pub FPDFImageObj_SetBitmap: Option<
+        unsafe extern "C" fn(
+            *mut FPDF_PAGE,
+            std::os::raw::c_int,
+            FPDF_PAGEOBJECT,
+            FPDF_BITMAP,
+        ) -> FPDF_BOOL,
+    >,
+    pub FPDFPageObj_GetMark:
+        Option<unsafe extern "C" fn(FPDF_PAGEOBJECT, std::os::raw::c_ulong) -> FPDF_PAGEOBJECTMARK>,
+    pub FPDFPageObj_AddExistingMark:
+        Option<unsafe extern "C" fn(FPDF_PAGEOBJECT, FPDF_PAGEOBJECTMARK) -> FPDF_BOOL>,
     pub FPDFImageObj_GetImageDataDecoded: unsafe extern "C" fn(
         FPDF_PAGEOBJECT,
         *mut std::os::raw::c_void,
@@ -695,6 +753,7 @@ impl PdfiumBindings {
             FPDF_CreateNewDocument: load_fn_opt!(lib, "FPDF_CreateNewDocument"),
             FPDF_ImportPagesByIndex: load_fn_opt!(lib, "FPDF_ImportPagesByIndex"),
             FPDFPage_RemoveObject: load_fn_opt!(lib, "FPDFPage_RemoveObject"),
+            FPDFPage_RemoveAnnot: load_fn_opt!(lib, "FPDFPage_RemoveAnnot"),
             FPDFPageObj_Destroy: load_fn_opt!(lib, "FPDFPageObj_Destroy"),
             FPDFPage_GenerateContent: load_fn_opt!(lib, "FPDFPage_GenerateContent"),
             FPDFPage_InsertObjectAtIndex: load_fn_opt!(lib, "FPDFPage_InsertObjectAtIndex"),
@@ -708,6 +767,16 @@ impl PdfiumBindings {
             FPDFPageObj_SetMatrix: load_fn_opt!(lib, "FPDFPageObj_SetMatrix"),
             FPDFTextObj_CountGlyphs: load_fn_opt!(lib, "FPDFTextObj_CountGlyphs"),
             FPDFTextObj_GetGlyphs: load_fn_opt!(lib, "FPDFTextObj_GetGlyphs"),
+            FPDFPageObj_CreateNewRect: load_fn_opt!(lib, "FPDFPageObj_CreateNewRect"),
+            FPDFPageObj_SetFillColor: load_fn_opt!(lib, "FPDFPageObj_SetFillColor"),
+            FPDFPageObj_SetStrokeColor: load_fn_opt!(lib, "FPDFPageObj_SetStrokeColor"),
+            FPDFPageObj_SetStrokeWidth: load_fn_opt!(lib, "FPDFPageObj_SetStrokeWidth"),
+            FPDFPath_SetDrawMode: load_fn_opt!(lib, "FPDFPath_SetDrawMode"),
+            FPDFText_LoadStandardFont: load_fn_opt!(lib, "FPDFText_LoadStandardFont"),
+            FPDFText_LoadFont: load_fn_opt!(lib, "FPDFText_LoadFont"),
+            FPDFFont_Close: load_fn_opt!(lib, "FPDFFont_Close"),
+            FPDFPageObj_CreateTextObj: load_fn_opt!(lib, "FPDFPageObj_CreateTextObj"),
+            FPDFText_SetText: load_fn_opt!(lib, "FPDFText_SetText"),
             FPDF_SaveAsCopy: load_fn_opt!(lib, "FPDF_SaveAsCopy"),
             FPDF_SaveWithVersion: load_fn_opt!(lib, "FPDF_SaveWithVersion"),
             FPDF_PageToDevice: load_fn!(lib, "FPDF_PageToDevice"),
@@ -718,6 +787,10 @@ impl PdfiumBindings {
             FPDFPageObj_GetMarkedContentID: load_fn!(lib, "FPDFPageObj_GetMarkedContentID"),
             FPDFImageObj_GetRenderedBitmap: load_fn!(lib, "FPDFImageObj_GetRenderedBitmap"),
             FPDFImageObj_GetBitmap: load_fn!(lib, "FPDFImageObj_GetBitmap"),
+            FPDFPageObj_NewImageObj: load_fn_opt!(lib, "FPDFPageObj_NewImageObj"),
+            FPDFImageObj_SetBitmap: load_fn_opt!(lib, "FPDFImageObj_SetBitmap"),
+            FPDFPageObj_GetMark: load_fn_opt!(lib, "FPDFPageObj_GetMark"),
+            FPDFPageObj_AddExistingMark: load_fn_opt!(lib, "FPDFPageObj_AddExistingMark"),
             FPDFImageObj_GetImageDataDecoded: load_fn!(lib, "FPDFImageObj_GetImageDataDecoded"),
             FPDFImageObj_GetImageDataRaw: load_fn!(lib, "FPDFImageObj_GetImageDataRaw"),
             FPDFImageObj_GetImageFilterCount: load_fn!(lib, "FPDFImageObj_GetImageFilterCount"),

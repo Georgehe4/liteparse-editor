@@ -1,20 +1,26 @@
+mod annot_edit;
 mod bitmap;
 mod document;
 mod error;
 mod font;
 mod library;
+mod object_create;
 mod page;
 mod page_edit;
 mod page_object;
 mod struct_tree;
+mod text_create;
 mod text_edit;
 mod text_page;
 mod types;
 mod user_unit;
 
 #[cfg(test)]
+mod test_font;
+#[cfg(test)]
 mod test_pdf;
 
+pub use annot_edit::AnnotationInfo;
 pub use bitmap::{Bitmap, BitmapFormat};
 pub use document::{
     Document, FormEnvironment, OutlineEntry, SaveMode, SignatureSummary, WRITABLE_VERSIONS,
@@ -23,6 +29,7 @@ pub use document::{
 pub use error::PdfiumError;
 pub use font::{Font, FontType};
 pub use library::Library;
+pub use object_create::Stroke;
 pub use page::{
     FormPageGuard, ImageBounds, ImageObjectInfo, ImageObjects, Page, PathObject, PathSegment,
     PdfAnnotation, PdfFormField, PdfLink, SegmentKind, ViewportTransform,
@@ -30,6 +37,7 @@ pub use page::{
 pub use page_edit::DetachedObject;
 pub use page_object::{ImageMetadata, PageObject, PageObjectKind, PathDrawMode, RawPathSegment};
 pub use struct_tree::{StructNode, StructureAttributeValue, StructureElement, StructureTree};
+pub use text_create::{LoadedFont, StandardFont};
 pub use text_page::{TextChar, TextCharIter, TextPage};
 pub use types::*;
 
